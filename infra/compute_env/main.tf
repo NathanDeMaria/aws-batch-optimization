@@ -92,8 +92,8 @@ resource "aws_batch_compute_environment" "compute" {
     # way (a thin pool at $0.0398-0.0610).
     #
     # Capped at 2xlarge rather than naming bare families. A family name lets
-    # Batch launch anything in it, and with `max_vcpus` at 16 that could be a
-    # single 16-vCPU instance holding sixteen searches, all of which a single
+    # Batch launch anything in it up to `max_vcpus`: a single 16-vCPU or
+    # larger instance holding sixteen searches or more, all of which a single
     # reclaim would take out at once. Eight is enough blast radius.
     instance_type = [
       "m6i.large", "m6i.xlarge", "m6i.2xlarge",
@@ -123,7 +123,16 @@ resource "aws_batch_compute_environment" "compute" {
       image_type = "ECS_AL2023"
     }
 
-    max_vcpus = 16
+    # The most the fleet runs at once, not what it spends: a queue's work costs
+    # the instance-hours it takes either way, and a higher cap only lets more
+    # of it run side by side. 16 held about four of cassandra's
+    # ten-minute-version backfills (14 GiB each, one per xlarge), so a
+    # three-variant backfill started its children over an hour apart, and a
+    # research grid could hold the fleet while the scheduled publish and picks
+    # jobs on the same queue waited behind it. 48 is three times that;
+    # saturated, it runs at most about $1 an hour at the job-hour prices above.
+    # Unlike the rest of this block, Batch updates it in place.
+    max_vcpus = 48
     min_vcpus = 0
 
     security_group_ids = [
