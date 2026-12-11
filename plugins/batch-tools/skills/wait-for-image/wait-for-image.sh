@@ -18,9 +18,10 @@
 #
 # ECR is checked every 30s. Past five minutes, which is several builds' worth
 # (one takes about a minute), it also asks GitHub every two minutes how the
-# commit's image workflow run is doing -- GITHUB_TOKEN is used if set, and without it
-# that stays well inside the unauthenticated 60 requests an hour -- and stops
-# early if there's nothing to wait for: the run failed, it
+# commit's image workflow run is doing -- with GITHUB_TOKEN if set, else gh's
+# login, which a private repository needs (cassandra is one); a public one
+# answers without either, well inside the unauthenticated 60 requests an
+# hour -- and stops early if there's nothing to wait for: the run failed, it
 # succeeded without pushing (the workflow goes green and skips the push when
 # AWS_IMAGE_ROLE_ARN isn't set), or there is no run at all.
 #
@@ -88,6 +89,8 @@ tag_exists() {
     --image-ids "imageTag=$1" >/dev/null 2>&1
 }
 
+# A private repository's runs are a 404 without a token
+GITHUB_TOKEN=${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}
 github() {
   curl -fsS ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} "$1"
 }
